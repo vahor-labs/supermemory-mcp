@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM node:22-alpine@sha256:ffa7e4953a77541cb9a9fc153ef4a55087b4d2c6af82fe8395b95beff5465f91 AS build
+FROM node:26-alpine@sha256:1901ffc4729c63a7d7da13cd16ed929906263dae22d7f6dad02bdbb0dd4ecad8 AS build
 WORKDIR /app
 COPY package.json bun.lock* package-lock.json* ./
 RUN if [ -f bun.lock ]; then npm install -g bun@1.4.4 && bun install --frozen-lockfile; \
@@ -8,7 +8,7 @@ COPY tsconfig.json ./
 COPY src ./src
 RUN if [ -f bun.lock ]; then bun run build; else npx tsc -p tsconfig.json; fi
 
-FROM node:22-alpine@sha256:ffa7e4953a77541cb9a9fc153ef4a55087b4d2c6af82fe8395b95beff5465f91 AS runtime
+FROM node:26-alpine@sha256:1901ffc4729c63a7d7da13cd16ed929906263dae22d7f6dad02bdbb0dd4ecad8 AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
 COPY package.json ./
