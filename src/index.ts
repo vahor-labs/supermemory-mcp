@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { StreamableHTTPTransport } from "@hono/mcp";
 import { config } from "./config.js";
 import { createMcpServer } from "./server.js";
 
@@ -25,11 +25,11 @@ app.all("/mcp", async (c) => {
   }
 
   const server = createMcpServer(bearer);
-  const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+  // Stateless: a fresh transport per request (no sessionIdGenerator handles
+  // exactly one request); @hono/mcp manages the Hono response lifecycle.
+  const transport = new StreamableHTTPTransport();
   await server.connect(transport);
-  // Do not close the server here: the returned SSE Response is consumed by
-  // Bun.serve after this handler returns, and closing early truncates it.
-  return await transport.handleRequest(c.req.raw);
+  return transport.handleRequest(c);
 });
 
 Bun.serve({ port: config.port, fetch: app.fetch });

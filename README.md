@@ -1,7 +1,8 @@
 # supermemory-mcp
 
 A thin [Model Context Protocol](https://modelcontextprotocol.io) server (Hono +
-MCP SDK, stateless streamable HTTP at `POST /mcp`) that gives every MCP client
+[`@hono/mcp`](https://github.com/honojs/middleware/tree/main/packages/mcp) + MCP SDK,
+stateless streamable HTTP at `/mcp`) that gives every MCP client
 one shared memory backed by a **self-hosted** [Supermemory](https://supermemory.ai)
 server (`supermemory-server`).
 
