@@ -45,10 +45,12 @@ Use one `namespace` per project; `sm_project_default` is the fallback.
 
 ```sh
 bun install
-bun run dev          # tsx-less dev via bun
-bun run build        # tsc -> dist/
-node dist/index.js   # production entrypoint (Docker image)
+bun run dev          # run from source
+bun run typecheck    # tsc --noEmit
 ```
+
+The Docker image runs the TypeScript directly with Bun (`bun run src/index.ts`);
+`tsc --noEmit` only typechecks at build time.
 
 ## Docker
 
