@@ -1,51 +1,132 @@
-/** Typed client for the self-hosted Supermemory v5 REST API. */
+import type { SearchOptions } from "./search.schemas.js";
 
-export class ApiError extends Error {
-  constructor(
-    public readonly status: number,
-    body: string,
-  ) {
-    super(`supermemory API ${status}: ${body.slice(0, 500)}`);
-    this.name = "ApiError";
-  }
+const requestTimeoutMs = 30_000;
+
+const statusMessages: Record<number, string> = {
+  400: "Invalid request",
+  401: "Authentication failed",
+  403: "Access denied",
+  404: "Resource not found",
+  409: "Resource conflict",
+  429: "Rate limit exceeded",
+};
+
+function namespacePath(namespace: string) {
+  return `/ns/${encodeURIComponent(namespace)}`;
 }
 
-export interface SupermemoryClient {
-  search(namespace: string, query: string): Promise<unknown>;
-  addDocument(namespace: string, content: string): Promise<unknown>;
-  profile(namespace: string): Promise<unknown>;
-  forget(namespace: string, args: { ids?: string[]; content?: string }): Promise<unknown>;
-  documents(namespace: string, page: number, limit: number): Promise<unknown>;
-  memories(namespace: string, page: number, limit: number): Promise<unknown>;
+function documentPath(namespace: string, id: string) {
+  return `${namespacePath(namespace)}/document/${encodeURIComponent(id)}`;
 }
 
-export function createClient(apiUrl: string, bearer: string): SupermemoryClient {
-  async function call(path: string, body?: unknown): Promise<unknown> {
-    const res = await fetch(`${apiUrl}${path}`, {
-      method: body === undefined ? "GET" : "POST",
-      headers: {
-        Authorization: `Bearer ${bearer}`,
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    const text = await res.text();
-    if (!res.ok) throw new ApiError(res.status, text);
-    return text ? JSON.parse(text) : {};
-  }
+export function createClient(apiUrl: string, bearer: string) {
+  const headers = {
+    Authorization: `Bearer ${bearer}`,
+    "Content-Type": "application/json",
+    Accept: "application/json",
+  };
 
-  const ns = (namespace: string) => `/ns/${encodeURIComponent(namespace)}`;
+  async function request(
+    method: "GET" | "POST" | "PATCH" | "DELETE",
+    path: string,
+    body?: Record<string, unknown>,
+  ): Promise<unknown> {
+    const signal = AbortSignal.timeout(requestTimeoutMs);
+    let response: Response;
+
+    try {
+      response = await fetch(`${apiUrl}${path}`, {
+        method,
+        headers,
+        signal,
+        body: JSON.stringify(body),
+      });
+
+      if (response.ok) {
+        return await response.json();
+      }
+
+      await response.body?.cancel();
+    } catch (error) {
+      if (signal.aborted) {
+        throw new Error("Supermemory request timed out.", { cause: error });
+      }
+
+      if (error instanceof SyntaxError) {
+        throw new Error("Invalid response from Supermemory.", { cause: error });
+      }
+
+      throw new Error("Could not reach Supermemory.", { cause: error });
+    }
+
+    const message = statusMessages[response.status] ?? "Request failed";
+    throw new Error(`Supermemory (${response.status}): ${message}.`);
+  }
 
   return {
-    search: (namespace, query) => call(`${ns(namespace)}/search`, { query }),
-    addDocument: (namespace, content) =>
-      call(`${ns(namespace)}/document`, { content, dreaming: "instant" }),
-    profile: (namespace) => call(`${ns(namespace)}/profile`),
-    forget: (namespace, args) => call(`${ns(namespace)}/forget`, args),
-    documents: (namespace, page, limit) =>
-      call(`${ns(namespace)}/documents?page=${page}&limit=${limit}`),
-    memories: (namespace, page, limit) =>
-      call(`${ns(namespace)}/memories?page=${page}&limit=${limit}`),
+    spaces(page: number, limit: number) {
+      return request("GET", `/ns?page=${page}&limit=${limit}`);
+    },
+
+    search(namespace: string, options: SearchOptions) {
+      return request("POST", `${namespacePath(namespace)}/search`, {
+        ...options,
+        include: { documents: true },
+      });
+    },
+
+    addDocument(namespace: string, content: string) {
+      return request("POST", `${namespacePath(namespace)}/document`, {
+        content,
+        dreaming: "instant",
+      });
+    },
+
+    getDocument(namespace: string, id: string) {
+      return request("GET", documentPath(namespace, id));
+    },
+
+    updateDocument(namespace: string, id: string, content: string) {
+      return request("PATCH", documentPath(namespace, id), { content });
+    },
+
+    getMemory(namespace: string, id: string) {
+      return request(
+        "GET",
+        `${namespacePath(namespace)}/memories/${encodeURIComponent(id)}?include=related,documents`,
+      );
+    },
+
+    profile(namespace: string) {
+      return request("POST", `${namespacePath(namespace)}/profile`, {});
+    },
+
+    findMemories(namespace: string, query: string) {
+      return request("POST", `${namespacePath(namespace)}/search`, {
+        query,
+        searchMode: "memories",
+        limit: 5,
+        threshold: 0.6,
+      });
+    },
+
+    forgetByIds(namespace: string, ids: string[]) {
+      return request("DELETE", `${namespacePath(namespace)}/memories`, { ids });
+    },
+
+    list(
+      namespace: string,
+      collection: "documents" | "memories",
+      page: number,
+      limit: number,
+    ) {
+      return request(
+        "POST",
+        `${namespacePath(namespace)}/list/${collection}?page=${page}&limit=${limit}`,
+        {},
+      );
+    },
   };
 }
+
+export type SupermemoryClient = ReturnType<typeof createClient>;

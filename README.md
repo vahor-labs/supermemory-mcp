@@ -6,9 +6,25 @@ stateless streamable HTTP at `/mcp`) that gives every MCP client
 one shared memory backed by a **self-hosted** [Supermemory](https://supermemory.ai)
 server (`supermemory-server`).
 
-The official `mcp.supermemory.ai` endpoint is hosted-only; this gateway speaks
-the same tool shape (`search_memory`, `add_memory`, `get_profile`,
-`forget_memory`, `list_documents`, `list_memories`) against your own instance.
+This independent gateway takes inspiration from the
+[official Supermemory MCP server](https://github.com/supermemoryai/supermemory/tree/main/apps/mcp),
+including its tool annotations, source references, and exact-match deletion behavior.
+It uses the self-hosted REST API directly, with no account session or persistent active space.
+
+## Tools
+
+| Tool              | Purpose                                                                                                                                            |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_spaces`     | Find namespaces by description and inspect document and memory counts.                                                                             |
+| `get_profile`     | Read stable facts, recent context, and custom profile sections.                                                                                    |
+| `search_memory`   | Search facts and passages with source references. Set `searchMode` to `hybrid`, `memories`, or `chunks`, `limit` to 1–100, and `threshold` to 0–1. |
+| `list_memories`   | List active facts. Pagination reflects the backend page before filtering forgotten and superseded entries.                                         |
+| `get_memory`      | Inspect a memory by `memoryId`, including metadata, relationships, and source.                                                                     |
+| `list_documents`  | Browse source summaries and processing status.                                                                                                     |
+| `get_document`    | Read a source by `documentId`. Content is capped at 32,000 characters, with `contentTruncated` indicating a partial result.                        |
+| `add_memory`      | Save new content for extraction.                                                                                                                   |
+| `update_document` | Replace a document's full content by `documentId`, keeping its ID and metadata. Never submit a truncated excerpt as the replacement.               |
+| `forget_memory`   | Forget extracted facts by ID or exact text, preserving source documents.                                                                           |
 
 ## How it works
 
@@ -17,15 +33,21 @@ the same tool shape (`search_memory`, `add_memory`, `get_profile`,
   `cat /data/api-key` in the Docker image) as `Authorization: Bearer <key>`.
   The key is forwarded to the backend, so the backend remains the only
   admission control.
-- Tools call the v5 REST API (`/ns/{namespace}/document`, `/search`,
-  `/profile`, …) on `SUPERMEMORY_API_URL`.
+- Each request to the Supermemory v5 REST API times out after 30 seconds.
+- `forget_memory` accepts up to 100 memory IDs. IDs take precedence over content.
+  With content alone, the tool checks the five closest memories and forgets
+  the first exact text match. Otherwise, it returns candidates for review
+  and leaves the memories unchanged.
 
 ## Configuration
 
-| Env var | Default | Purpose |
-| --- | --- | --- |
-| `PORT` | `8080` | HTTP listen port |
-| `SUPERMEMORY_API_URL` | `http://127.0.0.1:6767` | Self-hosted Supermemory base URL |
+| Required variable               | Example                 | Purpose                                                  |
+| ------------------------------- | ----------------------- | -------------------------------------------------------- |
+| `PORT`                          | `8080`                  | HTTP listen port (1–65535, or 0 for an available port)   |
+| `SUPERMEMORY_API_URL`           | `http://127.0.0.1:6767` | HTTP(S) base URL without credentials, query, or fragment |
+| `SUPERMEMORY_DEFAULT_NAMESPACE` | `sm_project_default`    | Nonblank namespace used when a tool call omits one       |
+
+All three variables are required at startup. Use a fixed port in Docker so the health check can reach the server.
 
 ## Client config
 
@@ -40,20 +62,24 @@ the same tool shape (`search_memory`, `add_memory`, `get_profile`,
 }
 ```
 
-Use one `namespace` per project; `sm_project_default` is the fallback.
+Use one `namespace` per project. Names can contain 1–100 ASCII letters, digits,
+underscores, colons, or hyphens. Tools use `SUPERMEMORY_DEFAULT_NAMESPACE` when you omit it.
 
 ## Develop
 
+Run `mise install` to select Bun canary for this project. Local development and CI use its built-in linter. The Docker runtime uses stable Bun.
+
 ```sh
 bun install
-bun run dev          # run from source
-bun run typecheck    # tsc --noEmit
-```
+bun fmt
+bun lint
+bun check
 
-The Docker image runs the TypeScript directly with Bun (`bun run src/index.ts`);
-`tsc --noEmit` only typechecks at build time.
+PORT=8080 SUPERMEMORY_API_URL=http://127.0.0.1:6767 SUPERMEMORY_DEFAULT_NAMESPACE=sm_project_default bun run dev
+```
 
 ## Docker
 
-Built and pushed to `ghcr.io/vahor-labs/supermemory-mcp` on every push to
-`main` (`.github/workflows/docker.yml`).
+Pushes to `main` and manual runs of `.github/workflows/docker.yml` build and
+publish `ghcr.io/vahor-labs/supermemory-mcp` only after formatting, linting,
+and type checking pass.
