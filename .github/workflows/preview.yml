@@ -1,0 +1,17 @@
+name: Pull request preview
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+  pull-requests: write
+
+jobs:
+  preview:
+    uses: vahor-labs/actions/.github/workflows/deploy.yml@6ca37aab028b4fbe41ef3c54418059cc753dc150
+    with:
+      preview: true
