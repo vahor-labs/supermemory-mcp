@@ -12,6 +12,6 @@ permissions:
 
 jobs:
   preview:
-    uses: vahor-labs/actions/.github/workflows/deploy.yml@4d6f4b1c31881c78652850ef6c65f4d10dc28a58
+    uses: vahor-labs/actions/.github/workflows/deploy.yml@6ca37aab028b4fbe41ef3c54418059cc753dc150
     with:
       preview: true
