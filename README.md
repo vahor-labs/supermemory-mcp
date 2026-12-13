@@ -29,7 +29,7 @@ It uses the self-hosted REST API directly, with no account session or persistent
 ## How it works
 
 - `POST /mcp` — streamable HTTP MCP endpoint, one stateless transport per request.
-- Auth: pass the Supermemory API key (`sm_…`, printed on first server boot /
+- Default auth: pass the Supermemory API key (`sm_…`, printed on first server boot /
   `cat /data/api-key` in the Docker image) as `Authorization: Bearer <key>`.
   The key is forwarded to the backend, so the backend remains the only
   admission control.
@@ -48,6 +48,32 @@ It uses the self-hosted REST API directly, with no account session or persistent
 | `SUPERMEMORY_DEFAULT_NAMESPACE` | `sm_project_default`    | Nonblank namespace used when a tool call omits one       |
 
 All three variables are required at startup. Use a fixed port in Docker so the health check can reach the server.
+
+## Restricted clients
+
+Run a separate instance for an assistant that should only search, read profiles
+and add memories. Keep the existing instance for trusted clients. On the
+restricted instance set the three required variables above and all three below.
+
+| Variable                 | Value                                                                                                                         |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `MCP_ALLOWED_NAMESPACES` | Comma-separated exact names, e.g. `personal,personal_infrastructure,personal_project_example`. Include the default namespace. |
+| `MCP_ACCESS_TOKEN`       | A distinct random bearer token, at least 32 characters from letters, digits, `_` and `-`.                                     |
+| `MCP_UPSTREAM_KEY`       | The self-hosted Supermemory API key, supplied only to the gateway.                                                            |
+
+Set `SUPERMEMORY_DEFAULT_NAMESPACE=personal` for this example. Partial
+configuration stops startup. Omitting all three variables keeps the original
+pass-through behavior. Use a private network or HTTPS and supply secrets via
+the deployment's secret store. Give the client only its restricted endpoint
+and the bearer token. Keep the upstream key and unrestricted client settings
+out of the assistant's environment.
+
+The token grants access to every listed namespace. All agents sharing it have
+the same access. Each tool validates the exact namespace before contacting
+Supermemory. The only tools are `search_memory`, `get_profile` and `add_memory`.
+No global listing, direct ID lookup, replacement or deletion is available.
+The gateway trusts the configured backend to isolate namespaces. It does
+not inspect content for sensitive data. Never submit secrets or work data.
 
 ## Client config
 

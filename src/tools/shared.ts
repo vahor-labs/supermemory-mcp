@@ -17,7 +17,9 @@ export const destructive = {
   openWorldHint: false,
 };
 
-export const namespace = namespaceSchema
+export const namespace = (
+  config.restricted ? z.enum(config.restricted.namespaces) : namespaceSchema
+)
   .default(config.defaultNamespace)
   .describe(`Memory space to use. Defaults to "${config.defaultNamespace}".`);
 

@@ -24,13 +24,12 @@ function sourceLabel(source?: { id: string; title: string | null }) {
   return ` [document ${source.id}${source.title ? ": " + compact(source.title) : ""}]`;
 }
 
-export function registerMemoryTools(server: McpServer, api: SupermemoryClient) {
+export function registerSearchTool(server: McpServer, api: SupermemoryClient) {
   server.registerTool(
     "search_memory",
     {
       title: "Search memories and documents",
-      description:
-        "Find ranked facts and passages. Use get_document for the cited source. Only memory hits have IDs usable with forget_memory.",
+      description: "Find ranked facts and passages with source references.",
       annotations: readOnly,
       inputSchema: {
         namespace,
@@ -55,7 +54,9 @@ export function registerMemoryTools(server: McpServer, api: SupermemoryClient) {
       return result(data, lines.join("\n") || "No matches.");
     },
   );
+}
 
+export function registerMemoryTools(server: McpServer, api: SupermemoryClient) {
   server.registerTool(
     "list_memories",
     {

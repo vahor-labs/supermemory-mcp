@@ -98,20 +98,6 @@ export function registerDocumentTools(
   );
 
   server.registerTool(
-    "add_memory",
-    {
-      title: "Save a memory",
-      description:
-        "Save a new source document for memory extraction. New facts may take time to appear in searches.",
-      annotations: { ...destructive, destructiveHint: false },
-      inputSchema: { namespace, content },
-      outputSchema: writeOutput,
-    },
-    async ({ namespace, content }) =>
-      writeResult(await api.addDocument(namespace, content)),
-  );
-
-  server.registerTool(
     "update_document",
     {
       title: "Replace document content",
@@ -123,5 +109,21 @@ export function registerDocumentTools(
     },
     async ({ namespace, documentId, content }) =>
       writeResult(await api.updateDocument(namespace, documentId, content)),
+  );
+}
+
+export function registerSaveTool(server: McpServer, api: SupermemoryClient) {
+  server.registerTool(
+    "add_memory",
+    {
+      title: "Save a memory",
+      description:
+        "Save a new source document for memory extraction. New facts may take time to appear in searches.",
+      annotations: { ...destructive, destructiveHint: false },
+      inputSchema: { namespace, content },
+      outputSchema: writeOutput,
+    },
+    async ({ namespace, content }) =>
+      writeResult(await api.addDocument(namespace, content)),
   );
 }

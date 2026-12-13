@@ -37,6 +37,7 @@ export function createClient(apiUrl: string, bearer: string) {
     try {
       response = await fetch(`${apiUrl}${path}`, {
         method,
+        redirect: "error",
         headers,
         signal,
         body: JSON.stringify(body),

@@ -35,7 +35,51 @@ if (!parsed.success) {
 
 const env = parsed.data;
 
+function restrictedAccess() {
+  const { MCP_ALLOWED_NAMESPACES, MCP_ACCESS_TOKEN, MCP_UPSTREAM_KEY } =
+    process.env;
+  if (
+    [MCP_ALLOWED_NAMESPACES, MCP_ACCESS_TOKEN, MCP_UPSTREAM_KEY].every(
+      (value) => value === undefined,
+    )
+  ) {
+    return;
+  }
+
+  const namespaces = z
+    .array(namespaceSchema)
+    .min(1)
+    .safeParse(MCP_ALLOWED_NAMESPACES?.split(","));
+  if (
+    !namespaces.success ||
+    !namespaces.data.includes(env.SUPERMEMORY_DEFAULT_NAMESPACE)
+  ) {
+    throw new Error(
+      "MCP_ALLOWED_NAMESPACES must include the default namespace.",
+    );
+  }
+
+  if (
+    !MCP_ACCESS_TOKEN ||
+    !/^[a-zA-Z0-9_-]{32,}$/.test(MCP_ACCESS_TOKEN) ||
+    !MCP_UPSTREAM_KEY ||
+    /\s/.test(MCP_UPSTREAM_KEY) ||
+    MCP_ACCESS_TOKEN === MCP_UPSTREAM_KEY
+  ) {
+    throw new Error(
+      "Provide a distinct MCP_ACCESS_TOKEN and MCP_UPSTREAM_KEY.",
+    );
+  }
+
+  return {
+    namespaces: namespaces.data,
+    token: Buffer.from(MCP_ACCESS_TOKEN),
+    apiKey: MCP_UPSTREAM_KEY,
+  };
+}
+
 export const config = {
+  restricted: restrictedAccess(),
   apiUrl: env.SUPERMEMORY_API_URL,
   port: env.PORT,
   defaultNamespace: env.SUPERMEMORY_DEFAULT_NAMESPACE,
