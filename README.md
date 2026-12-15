@@ -34,10 +34,16 @@ It uses the self-hosted REST API directly, with no account session or persistent
   The key is forwarded to the backend, so the backend remains the only
   admission control.
 - Each request to the Supermemory v5 REST API times out after 30 seconds.
+- Both `add_memory` and `update_document` request `dreaming: "instant"`.
+  The [v5 API](https://memory.vahor.fr/openapi.json) bills one extra operation
+  per document. Extraction is asynchronous even when the document status is
+  `done`. Verify updated facts with `search_memory` before relying on them.
 - `forget_memory` accepts up to 100 memory IDs. IDs take precedence over content.
-  With content alone, the tool checks the five closest memories and forgets
-  the first exact text match. Otherwise, it returns candidates for review
-  and leaves the memories unchanged.
+  With content alone, the tool forgets a fact only if exactly one of the five
+  closest memories matches verbatim. Otherwise it returns candidates for review.
+  If none match exactly and the query fits the 2,000-character API limit,
+  `semanticMatches` also lists suggestions from a read-only semantic preview
+  (`dryRun: true`). Review them before submitting IDs.
 
 ## Configuration
 

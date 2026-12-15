@@ -116,7 +116,7 @@ export function registerDocumentTools(
     {
       title: "Replace document content",
       description:
-        "Replace the full content of an existing document and reprocess it. Preserve its ID and metadata. Never use a truncated excerpt as the replacement.",
+        "Replace a document's full content, preserving its ID and metadata. Never use a truncated excerpt. Extraction is asynchronous. Verify the new facts with search_memory before confirming recall.",
       annotations: destructive,
       inputSchema: { namespace, documentId, content },
       outputSchema: writeOutput,
