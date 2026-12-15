@@ -87,7 +87,10 @@ export function createClient(apiUrl: string, bearer: string) {
     },
 
     updateDocument(namespace: string, id: string, content: string) {
-      return request("PATCH", documentPath(namespace, id), { content });
+      return request("PATCH", documentPath(namespace, id), {
+        content,
+        dreaming: "instant",
+      });
     },
 
     getMemory(namespace: string, id: string) {
@@ -108,6 +111,17 @@ export function createClient(apiUrl: string, bearer: string) {
         limit: 5,
         threshold: 0.6,
       });
+    },
+
+    previewForget(namespace: string, query: string) {
+      return request(
+        "DELETE",
+        `${namespacePath(namespace)}/memories/semantic`,
+        {
+          query,
+          dryRun: true,
+        },
+      );
     },
 
     forgetByIds(namespace: string, ids: string[]) {

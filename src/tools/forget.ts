@@ -57,6 +57,12 @@ const forgetOutput = z.object({
     )
     .optional()
     .describe("Near matches returned for review without deleting anything."),
+  semanticMatches: z
+    .array(memory)
+    .optional()
+    .describe(
+      "Semantic preview only. Review these facts before forgetting by ID.",
+    ),
 });
 
 async function forgetIds(
@@ -88,24 +94,33 @@ async function forgetByContent(
 ): Promise<z.infer<typeof forgetOutput>> {
   const response = await api.findMemories(namespace, content);
   const { results } = parseResponse(search, response);
-  const exact = results.find((hit) => hit.memory === content);
+  const exact = results.filter((hit) => hit.memory === content);
 
-  if (exact) {
-    return forgetIds(api, namespace, [exact.id]);
+  if (exact.length === 1) {
+    return forgetIds(api, namespace, [exact[0].id]);
+  }
+
+  // Semantic matches may span several facts or languages. Never delete them by similarity.
+  let semanticMatches: z.infer<typeof memory>[] = [];
+  if (exact.length === 0 && content.length <= 2000) {
+    const preview = await api.previewForget(namespace, content);
+    semanticMatches = parseResponse(deletion, preview).matches;
   }
 
   return {
     action: "forget",
     namespace,
     success: false,
-    message: results.length
-      ? "Nothing was forgotten. Review the candidates and call forget_memory with the intended IDs."
-      : "Nothing was forgotten. No matching memory found.",
+    message:
+      results.length || semanticMatches.length
+        ? "Nothing was forgotten. Review the candidates and call forget_memory with the intended IDs."
+        : "Nothing was forgotten. No matching memory found.",
     candidates: results.map(({ id, memory, similarity }) => ({
       id,
       text: memory,
       similarity,
     })),
+    semanticMatches,
   };
 }
 
@@ -115,7 +130,7 @@ export function registerForgetTool(server: McpServer, api: SupermemoryClient) {
     {
       title: "Forget memories",
       description:
-        "Forget extracted memories by ID. With content alone, forget one exact match among the five closest memories or return candidates for review. Source documents are preserved.",
+        "Forget extracted memories by ID or a unique exact text match among the five closest facts. Otherwise preview matches, including paraphrases, for review. Source documents are preserved.",
       annotations: destructive,
       inputSchema: {
         namespace,
@@ -153,7 +168,13 @@ export function registerForgetTool(server: McpServer, api: SupermemoryClient) {
 function forgetResult(data: z.infer<typeof forgetOutput>) {
   const lines = [data.message];
 
+  const suggested = new Set(data.semanticMatches?.map((hit) => hit.id));
+  for (const hit of data.semanticMatches ?? []) {
+    lines.push(`[preview ${hit.id}] ${compact(hit.memory)}`);
+  }
+
   for (const hit of data.candidates ?? []) {
+    if (suggested.has(hit.id)) continue;
     lines.push(`[${hit.id}] ${compact(hit.text)}`);
   }
 
