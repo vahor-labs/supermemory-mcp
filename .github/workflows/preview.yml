@@ -1,6 +1,7 @@
 name: Pull request preview
 
 on:
+  workflow_dispatch:
   pull_request:
     types: [opened, synchronize, reopened, closed]
 
@@ -12,6 +13,6 @@ permissions:
 
 jobs:
   preview:
-    uses: vahor-labs/actions/.github/workflows/deploy.yml@0cb6fa50dee5d5dd5e1086da07350abf462d4aeb
+    uses: vahor-labs/actions/.github/workflows/deploy.yml@6c979c2c2c4c97dea9287484f3f45cc1c63566d6
     with:
       preview: true
