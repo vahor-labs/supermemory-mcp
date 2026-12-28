@@ -1,6 +1,8 @@
 name: Pull request preview
 
 on:
+  schedule:
+    - cron: '47 * * * *'
   pull_request:
     types: [opened, synchronize, reopened, closed]
 
@@ -12,6 +14,6 @@ permissions:
 
 jobs:
   preview:
-    uses: vahor-labs/actions/.github/workflows/deploy.yml@0cb6fa50dee5d5dd5e1086da07350abf462d4aeb
+    uses: vahor-labs/actions/.github/workflows/deploy.yml@5322d2bc2b1086437eee4ef19a61757824f86de6
     with:
       preview: true
