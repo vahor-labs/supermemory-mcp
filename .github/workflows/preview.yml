@@ -2,7 +2,7 @@ name: Pull request preview
 
 on:
   schedule:
-    - cron: '47 * * * *'
+    - cron: "47 * * * *"
   pull_request:
     types: [opened, synchronize, reopened, closed]
 
