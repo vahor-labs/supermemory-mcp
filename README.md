@@ -28,7 +28,7 @@ It uses the self-hosted REST API directly, with no account session or persistent
 
 ## How it works
 
-- `GET /health` returns `{"ok":true}` without contacting the Supermemory backend.
+- `GET /health` returns HTTP 200 and `{"ok":true}` without contacting the Supermemory backend.
 - `POST /mcp` — streamable HTTP MCP endpoint, one stateless transport per request.
 - Auth: pass the Supermemory API key (`sm_…`, printed on first server boot /
   `cat /data/api-key` in the Docker image) as `Authorization: Bearer <key>`.
